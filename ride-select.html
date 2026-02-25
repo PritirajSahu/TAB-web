@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reliant – Choose Your Ride</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #111111;
+      --card: #161616;
+      --accent: #c8f135;
+      --orange: #f97316;
+      --text: #f0f0f0;
+      --muted: #666;
+      --border: rgba(255,255,255,0.08);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.1rem 5%;
+      border-bottom: 1px solid var(--border);
+      position: relative; z-index: 10;
+    }
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800; font-size: 1.35rem;
+      letter-spacing: -0.5px; color: var(--accent);
+    }
+    .logo span { color: var(--text); }
+    .back-btn {
+      display: flex; align-items: center; gap: 0.45rem;
+      color: var(--muted); font-size: 0.85rem; font-weight: 500;
+      text-decoration: none; transition: color .2s;
+    }
+    .back-btn:hover { color: var(--text); }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 5% 4rem;
+      position: relative;
+    }
+
+    .orb {
+      position: fixed; border-radius: 50%;
+      filter: blur(100px); pointer-events: none; z-index: 0;
+    }
+    .orb-ev  { width: 480px; height: 480px; background: rgba(200,241,53,0.055); top: -180px; right: -120px; }
+    .orb-std { width: 380px; height: 380px; background: rgba(249,115,22,0.045); bottom: -120px; left: -80px; }
+
+    .route-pill {
+      display: inline-flex; align-items: center; gap: 0.7rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 0.5rem 1.1rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 2.5rem;
+      position: relative; z-index: 1;
+    }
+    .pill-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .pill-dot.blue  { background: #60a5fa; }
+    .pill-dot.green { background: var(--accent); }
+    .pill-sep { color: rgba(255,255,255,0.15); }
+    .pill-dist {
+      background: rgba(255,255,255,0.06);
+      padding: 0.15rem 0.6rem; border-radius: 50px;
+      font-size: 0.75rem; color: rgba(255,255,255,0.4);
+    }
+
+    .heading {
+      text-align: center;
+      margin-bottom: 2.8rem;
+      position: relative; z-index: 1;
+    }
+    .heading-eyebrow {
+      font-size: 0.7rem; font-weight: 700;
+      letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 0.7rem;
+    }
+    .heading h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 800; letter-spacing: -1px;
+      line-height: 1.1;
+    }
+    .heading p {
+      color: var(--muted); font-size: 0.88rem;
+      margin-top: 0.6rem;
+    }
+
+    .cards {
+      display: flex;
+      gap: 1.2rem;
+      width: 100%;
+      max-width: 680px;
+      position: relative; z-index: 1;
+    }
+
+    .card {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 1.4rem;
+      padding: 1.6rem 1.4rem 1.4rem;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform .3s ease, box-shadow .3s ease, border-color .3s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      transition: opacity .3s;
+      opacity: 0;
+    }
+    .card-ev::before  { background: linear-gradient(90deg, var(--accent), transparent); }
+    .card-std::before { background: linear-gradient(90deg, var(--orange), transparent); }
+    .card:hover::before { opacity: 1; }
+
+    .card-symbol {
+      position: absolute;
+      bottom: -12px; right: -8px;
+      font-size: 6.5rem;
+      line-height: 1;
+      pointer-events: none;
+      opacity: 0.18;
+      transition: opacity .3s, transform .3s;
+      user-select: none;
+    }
+    .card:hover .card-symbol {
+      opacity: 0.28;
+      transform: scale(1.06) rotate(-4deg);
+    }
+
+    .card:hover { transform: translateY(-5px); }
+    .card-ev:hover  {
+      border-color: rgba(200,241,53,0.35);
+      box-shadow: 0 16px 40px rgba(200,241,53,0.07);
+    }
+    .card-std:hover {
+      border-color: rgba(249,115,22,0.3);
+      box-shadow: 0 16px 40px rgba(249,115,22,0.07);
+    }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      font-size: 0.67rem; font-weight: 700;
+      letter-spacing: 0.07em; text-transform: uppercase;
+      padding: 0.25rem 0.65rem; border-radius: 50px;
+      width: fit-content;
+    }
+    .badge-ev  { background: rgba(200,241,53,0.1); color: var(--accent); border: 1px solid rgba(200,241,53,0.18); }
+    .badge-std { background: rgba(249,115,22,0.1); color: var(--orange); border: 1px solid rgba(249,115,22,0.18); }
+    .badge-blink {
+      width: 5px; height: 5px; border-radius: 50%;
+      animation: blink 1.5s infinite;
+    }
+    .badge-ev  .badge-blink { background: var(--accent); }
+    .badge-std .badge-blink { background: var(--orange); }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+    .card-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.55rem; font-weight: 800;
+      letter-spacing: -0.5px; line-height: 1;
+    }
+    .card-ev  .card-name { color: var(--accent); }
+    .card-std .card-name { color: var(--orange); }
+
+    .card-tagline {
+      font-size: 0.8rem; color: var(--muted);
+      line-height: 1.45; margin-top: 0.25rem;
+    }
+
+    .spacer { flex: 1; }
+
+    .price-block {
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .price-for { font-size: 0.7rem; color: var(--muted); margin-bottom: 0.25rem; }
+    .price-main {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.9rem; font-weight: 800;
+      letter-spacing: -1px; line-height: 1;
+    }
+    .card-ev  .price-main { color: var(--accent); }
+    .card-std .price-main { color: var(--orange); }
+    .price-sub { font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; }
+
+    .book-btn {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.8rem; font-weight: 700;
+      padding: 0.55rem 1.1rem;
+      border-radius: 50px; border: none;
+      cursor: pointer; transition: opacity .2s, transform .15s;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .book-btn:hover { opacity: 0.88; transform: scale(0.97); }
+    .card-ev  .book-btn { background: var(--accent); color: #0a0a0a; }
+    .card-std .book-btn { background: var(--orange); color: #fff; }
+
+    .footnote {
+      text-align: center;
+      margin-top: 2rem;
+      font-size: 0.74rem; color: rgba(255,255,255,0.2);
+      position: relative; z-index: 1;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 560px) {
+      main { padding: 2rem 4% 3rem; justify-content: flex-start; }
+      .route-pill { font-size: 0.76rem; padding: 0.45rem 0.9rem; }
+      .heading { margin-bottom: 2rem; }
+      .heading h1 { font-size: 1.6rem; }
+      .cards { flex-direction: column; gap: 1rem; max-width: 100%; }
+      .card { border-radius: 1.2rem; padding: 1.4rem 1.2rem 1.2rem; }
+      .card-symbol { font-size: 5rem; }
+      .card-name { font-size: 1.35rem; }
+      .price-main { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="orb orb-ev"></div>
+  <div class="orb orb-std"></div>
+
+  <nav>
+    <div class="logo">TAB<span>.</span></div>
+    <a href="homepage.html" class="back-btn">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5M12 5l-7 7 7 7"/>
+      </svg>
+      Back
+    </a>
+  </nav>
+
+  <main>
+
+    <div class="heading">
+      <div class="heading-eyebrow">Choose Your Ride</div>
+      <h1>How do you want to travel?</h1>
+      <p>Fare estimate shown for your 5 km trip.</p>
+    </div>
+
+    <div class="cards">
+
+      <div class="card card-ev">
+        <span class="card-symbol">⚡</span>
+        <div class="badge badge-ev">
+          <span class="badge-blink"></span> Available Now
+        </div>
+        <div>
+          <div class="card-name">TAB Electric</div>
+          <div class="card-tagline">100% Guaranteed Ride</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="price-block">
+          <div>
+            <div class="price-for">Est. fare · 5 km</div>
+            <div class="price-main">₹20</div>
+            <div class="price-sub">₹4 / km · fixed</div>
+          </div>
+          <button class="book-btn" onclick="window.location.href='search.html'">Book →</button>
+        </div>
+      </div>
+
+      <div class="card card-std">
+        <span class="card-symbol">⛽</span>
+        <div class="badge badge-std">
+          <span class="badge-blink"></span> Subject to Availability
+        </div>
+        <div>
+          <div class="card-name">Standard</div>
+          <div class="card-tagline">Petrol · Subject to Availability</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="price-block">
+          <div>
+            <div class="price-for">Est. fare · 5 km</div>
+            <div class="price-main">₹40</div>
+            <div class="price-sub">₹8 / km · may vary</div>
+          </div>
+          <button class="book-btn" onclick="window.location.href='search.html'">Book →</button>
+        </div>
+      </div>
+
+    </div>
+
+    <p class="footnote">
+      TAB Electric fares are fixed. Standard fares may vary with surge pricing.<br>
+      Prices shown are estimates only.
+    </p>
+
+  </main>
+
+</body>
+</html>

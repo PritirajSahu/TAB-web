@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>TAB – Where are you heading?</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    /* ── TOKENS ── */
+    :root {
+      --bg:      #0b0b0b;
+      --surf:    #141414;
+      --card:    #1a1a1a;
+      --card2:   #202020;
+      --accent:  #c8f135;
+      --acc-d:   rgba(200,241,53,.1);
+      --acc-b:   rgba(200,241,53,.22);
+      --blue:    #4f9cf9;
+      --blue-d:  rgba(79,156,249,.12);
+      --blue-b:  rgba(79,156,249,.28);
+      --text:    #efefef;
+      --sub:     #aaa;
+      --muted:   #555;
+      --border:  rgba(255,255,255,.07);
+      --bdr2:    rgba(255,255,255,.12);
+      --r:       1.25rem;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%; width: 100%; overflow: hidden;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text); background: var(--bg);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ════ MAP ════ */
+    #map {
+      position: fixed; inset: 0; z-index: 0;
+      transition: filter .4s;
+    }
+    .leaflet-tile { filter: brightness(.35) saturate(.5) hue-rotate(190deg); }
+    .leaflet-control-attribution { display: none; }
+    .leaflet-control-zoom { display: none; }
+
+    /* ════ TOP NAV ════ */
+    .top-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 500;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: .85rem 4.5%;
+      background: rgba(11,11,11,.8);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      transition: opacity .3s, transform .3s;
+    }
+    .logo { font-family:'Syne',sans-serif; font-weight:800; font-size:1.3rem; letter-spacing:-.5px; color:var(--accent); }
+    .logo span { color: var(--text); }
+    .nav-chip {
+      display:flex; align-items:center; gap:.4rem;
+      background: var(--acc-d); border:1px solid var(--acc-b);
+      border-radius:50px; padding:.28rem .75rem;
+      font-size:.68rem; font-weight:700; color:var(--accent); letter-spacing:.05em;
+    }
+    .blink-dot { width:5px; height:5px; border-radius:50%; background:var(--accent); animation:blink 1.5s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+    /* ════ SHEET ════ */
+    .sheet {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 400;
+      background: var(--surf);
+      border-radius: 1.5rem 1.5rem 0 0;
+      border-top: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      max-height: 92vh;
+      transition: transform .4s cubic-bezier(.4,0,.2,1), border-radius .4s;
+    }
+    .sheet.full {
+      border-radius: 0;
+      bottom: 0; top: 56px;
+      max-height: none;
+    }
+    .sheet-scroll { overflow-y: auto; flex: 1; scrollbar-width: none; }
+    .sheet-scroll::-webkit-scrollbar { display: none; }
+
+    /* handle */
+    .handle-wrap { display:flex; justify-content:center; padding:.7rem 0 .4rem; flex-shrink:0; }
+    .handle { width:36px; height:4px; background:rgba(255,255,255,.12); border-radius:2px; }
+    .sheet.full .handle-wrap { display:none; }
+
+    /* inner padding */
+    .sheet-inner { padding: 0 4.5% 1.4rem; }
+
+    .sheet-title {
+      font-family:'Syne',sans-serif;
+      font-size:1.15rem; font-weight:800; letter-spacing:-.4px;
+      margin-bottom:.9rem;
+    }
+    .sheet.full .sheet-title { display:none; }
+
+    /* ── SEARCH FIELDS ── */
+    .fields { display:flex; flex-direction:column; gap:.5rem; position:relative; }
+
+    /* dashed connector */
+    .fields::before {
+      content:'';
+      position:absolute; left:14px; top:42px;
+      width:1.5px; height:calc(100% - 84px);
+      border-left: 2px dashed rgba(255,255,255,.1);
+    }
+
+    .field-row {
+      display:flex; align-items:center; gap:.7rem;
+      background:var(--card); border:1px solid var(--border);
+      border-radius:.9rem; padding:.72rem 1rem;
+      transition:border-color .25s, box-shadow .25s;
+    }
+    .field-row:focus-within { border-color:var(--acc-b); box-shadow:0 0 0 3px var(--acc-d); }
+    .field-row.pickup:focus-within { border-color:var(--blue-b); box-shadow:0 0 0 3px var(--blue-d); }
+
+    .f-dot {
+      width:10px; height:10px; border-radius:50%; flex-shrink:0; margin-top:1px;
+    }
+    .f-dot.blue { background:var(--blue); animation:glow-b 2s ease-in-out infinite; }
+    .f-dot.green { background:var(--accent); }
+    @keyframes glow-b {
+      0%,100%{ box-shadow:0 0 0 0 rgba(79,156,249,.55); }
+      50%    { box-shadow:0 0 0 5px rgba(79,156,249,0); }
+    }
+
+    .f-inner { flex:1; min-width:0; }
+    .f-label { font-size:.6rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:2px; }
+    .f-input {
+      background:none; border:none; outline:none;
+      color:var(--text); font-family:'DM Sans',sans-serif;
+      font-size:.9rem; font-weight:500; width:100%;
+      caret-color:var(--accent);
+    }
+    .f-input::placeholder { color:var(--muted); font-weight:400; }
+
+    .f-action {
+      color:var(--muted); background:none; border:none; cursor:pointer;
+      font-size:.9rem; padding:.1rem .3rem; border-radius:.4rem;
+      transition:color .2s, background .2s; flex-shrink:0;
+    }
+    .f-action:hover { color:var(--text); background:rgba(255,255,255,.06); }
+
+    /* swap btn */
+    .swap-btn {
+      position:absolute; right:1rem; top:50%; transform:translateY(-50%);
+      width:26px; height:26px; border-radius:50%;
+      background:var(--card2); border:1px solid var(--bdr2);
+      display:grid; place-items:center;
+      cursor:pointer; color:var(--sub); font-size:.75rem;
+      transition:background .2s, color .2s;
+      z-index:2;
+    }
+    .swap-btn:hover { background:var(--acc-d); color:var(--accent); border-color:var(--acc-b); }
+
+    /* ── GPS BUTTON ── */
+    .gps-btn {
+      display:flex; align-items:center; gap:.6rem;
+      background:var(--blue-d); border:1px solid var(--blue-b);
+      border-radius:.8rem; padding:.58rem 1rem;
+      font-family:'DM Sans',sans-serif; font-size:.82rem; font-weight:600;
+      color:var(--blue); cursor:pointer; width:100%; margin-top:.45rem;
+      transition:background .2s;
+    }
+    .gps-btn:hover { background:rgba(79,156,249,.2); }
+
+    /* ── CONFIRM RIDE BUTTON ── */
+    .confirm-wrap {
+      position: relative;
+      margin-top: .5rem;
+    }
+
+    .confirm-btn {
+      display: flex; align-items: center; justify-content: center; gap: .6rem;
+      width: 100%;
+      background: var(--accent); color: #0b0b0b;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: .9rem;
+      border: none; border-radius: .85rem; padding: .78rem 1rem;
+      cursor: pointer;
+      transition: opacity .2s, transform .15s, box-shadow .25s;
+      box-shadow: 0 0 0 0 rgba(200,241,53,.3);
+      letter-spacing: -.2px;
+    }
+    .confirm-btn:not(:disabled):hover {
+      opacity: .92;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 24px rgba(200,241,53,.25);
+    }
+    .confirm-btn:not(:disabled):active { transform: scale(.98); }
+    .confirm-btn:disabled {
+      background: var(--card2);
+      color: var(--muted);
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .confirm-btn .cb-icon { font-size: 1rem; flex-shrink: 0; }
+
+    /* Route info tooltip */
+    .route-tooltip {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%; transform: translateX(-50%);
+      background: var(--card);
+      border: 1px solid var(--acc-b);
+      border-radius: .85rem;
+      padding: .75rem 1.1rem;
+      white-space: nowrap;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateX(-50%) translateY(6px);
+      transition: opacity .22s, transform .22s;
+      box-shadow: 0 8px 28px rgba(0,0,0,.5);
+      min-width: 220px;
+    }
+    .confirm-wrap:hover .route-tooltip.ready {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    /* arrow */
+    .route-tooltip::after {
+      content: '';
+      position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%);
+      width: 10px; height: 10px;
+      background: var(--card);
+      border-right: 1px solid var(--acc-b);
+      border-bottom: 1px solid var(--acc-b);
+      transform: translateX(-50%) rotate(45deg);
+    }
+    .rt-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 1.5rem;
+    }
+    .rt-row + .rt-row { margin-top: .45rem; border-top: 1px solid var(--border); padding-top: .45rem; }
+    .rt-label { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .rt-val   { font-family: 'Syne', sans-serif; font-size: .88rem; font-weight: 800; color: var(--accent); }
+    .rt-loading { font-size: .78rem; color: var(--muted); text-align: center; padding: .2rem 0; }
+
+    /* ── SHORTCUTS ROW ── */
+    .shortcuts {
+      display:flex; gap:.55rem; margin-top:1rem;
+      overflow-x:auto; scrollbar-width:none; padding-bottom:.1rem;
+    }
+    .shortcuts::-webkit-scrollbar { display:none; }
+
+    .shortcut {
+      display:flex; align-items:center; gap:.5rem;
+      background:var(--card); border:1px solid var(--border);
+      border-radius:.75rem; padding:.52rem .85rem;
+      font-size:.78rem; font-weight:500; cursor:pointer;
+      white-space:nowrap; flex-shrink:0;
+      transition:border-color .2s, background .2s;
+    }
+    .shortcut:hover { border-color:var(--acc-b); background:var(--card2); }
+    .sc-icon { font-size:.95rem; }
+    .sc-name { font-weight:600; font-size:.77rem; }
+    .sc-sub  { font-size:.65rem; color:var(--muted); }
+
+    /* ── SUGGESTIONS ── */
+    #sug-box { display:none; }
+    #sug-box.on { display:block; }
+
+    .sug-label {
+      font-size:.64rem; font-weight:700; letter-spacing:.12em;
+      text-transform:uppercase; color:var(--muted);
+      padding:.7rem 0 .35rem;
+    }
+
+    .sug-item {
+      display:flex; align-items:center; gap:.75rem;
+      padding:.65rem 0;
+      border-bottom:1px solid var(--border);
+      cursor:pointer; border-radius:.4rem;
+      transition:background .15s;
+    }
+    .sug-item:last-child { border-bottom:none; }
+    .sug-item:hover { background:rgba(255,255,255,.025); }
+    .sug-item:active { background:rgba(255,255,255,.05); }
+
+    .sug-ico {
+      width:35px; height:35px; border-radius:.7rem;
+      background:var(--card2); border:1px solid var(--border);
+      display:grid; place-items:center; font-size:.9rem; flex-shrink:0;
+    }
+    .sug-name { font-size:.87rem; font-weight:600; line-height:1.25; }
+    .sug-addr { font-size:.73rem; color:var(--sub); margin-top:1px;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:200px; }
+    .sug-dist {
+      margin-left:auto; flex-shrink:0;
+      font-size:.7rem; color:var(--muted); white-space:nowrap;
+    }
+
+    /* skeleton */
+    .skel { height:44px; border-radius:.5rem; margin-bottom:.45rem;
+      background:linear-gradient(90deg,var(--card2) 25%,#252525 50%,var(--card2) 75%);
+      background-size:200%;
+      animation:shimmer 1.1s infinite; }
+    @keyframes shimmer { from{background-position:200% 0}to{background-position:-200% 0} }
+
+    /* ── HOTSPOTS ── */
+    .hot-label { font-size:.65rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin-bottom:.65rem; }
+    .hot-grid { display:grid; grid-template-columns:1fr 1fr; gap:.55rem; }
+    .hot {
+      display:flex; align-items:center; gap:.6rem;
+      background:var(--card); border:1px solid var(--border);
+      border-radius:.85rem; padding:.7rem .8rem;
+      cursor:pointer; transition:border-color .2s, transform .2s;
+    }
+    .hot:hover { border-color:var(--acc-b); transform:translateY(-1px); }
+    .hot:active { transform:scale(.98); }
+    .hot-ico { font-size:1.1rem; flex-shrink:0; }
+    .hot-name { font-size:.78rem; font-weight:600; line-height:1.2; }
+    .hot-dist { font-size:.66rem; color:var(--muted); margin-top:1px; }
+
+    /* ════ PIN MODE OVERLAY ════ */
+    #pin-overlay {
+      position:fixed; inset:0; z-index:600;
+      display:none; flex-direction:column; align-items:center; justify-content:space-between;
+      padding:0;
+      pointer-events:none;
+    }
+    #pin-overlay.on { display:flex; }
+
+    /* top bar in pin mode */
+    .pin-top-bar {
+      width:100%; pointer-events:all;
+      background:rgba(11,11,11,.85);
+      backdrop-filter:blur(16px);
+      border-bottom:1px solid var(--border);
+      display:flex; align-items:center; gap:.8rem;
+      padding:.9rem 4.5%;
+    }
+    .pin-back {
+      width:36px; height:36px; border-radius:50%;
+      background:var(--card); border:1px solid var(--border);
+      display:grid; place-items:center;
+      cursor:pointer; color:var(--sub); font-size:1rem;
+      transition:background .2s;
+    }
+    .pin-back:hover { background:var(--card2); color:var(--text); }
+    .pin-title { font-family:'Syne',sans-serif; font-size:1rem; font-weight:800; }
+    .pin-hint { font-size:.78rem; color:var(--muted); margin-top:.1rem; }
+
+    /* crosshair */
+    #crosshair {
+      position:fixed; top:50%; left:50%; z-index:610;
+      transform:translate(-50%,-50%);
+      pointer-events:none;
+      display:none;
+      flex-direction:column; align-items:center;
+    }
+    #crosshair.on { display:flex; }
+    .ch-pin { font-size:2.4rem; filter:drop-shadow(0 4px 12px rgba(0,0,0,.7)); animation:pinBounce .5s ease; }
+    @keyframes pinBounce { 0%{transform:translateY(-12px) scale(1.1)}100%{transform:translateY(0) scale(1)} }
+    .ch-shadow {
+      width:14px; height:5px; border-radius:50%;
+      background:rgba(0,0,0,.4); margin-top:2px;
+      animation:shadowPulse 2s ease-in-out infinite;
+    }
+    @keyframes shadowPulse { 0%,100%{transform:scaleX(1);opacity:.5}50%{transform:scaleX(.7);opacity:.3} }
+
+    /* bottom confirm bar */
+    .pin-bottom {
+      width:100%; pointer-events:all;
+      background:rgba(11,11,11,.92);
+      backdrop-filter:blur(18px);
+      border-top:1px solid var(--border);
+      padding:1rem 4.5%;
+    }
+    .pin-addr-preview {
+      display:flex; align-items:flex-start; gap:.7rem;
+      background:var(--card); border:1px solid var(--border);
+      border-radius:.9rem; padding:.85rem 1rem; margin-bottom:.8rem;
+      min-height:62px; align-items:center;
+    }
+    .pin-addr-ico { font-size:1.1rem; flex-shrink:0; }
+    .pin-addr-text { flex:1; min-width:0; }
+    .pin-addr-main { font-size:.88rem; font-weight:600; line-height:1.3; }
+    .pin-addr-sub  { font-size:.73rem; color:var(--muted); margin-top:2px; }
+    .pin-confirm {
+      width:100%;
+      background:var(--accent); color:#0b0b0b;
+      font-family:'Syne',sans-serif; font-weight:700; font-size:.9rem;
+      border:none; border-radius:.85rem; padding:.85rem;
+      cursor:pointer; transition:opacity .2s;
+    }
+    .pin-confirm:hover { opacity:.88; }
+    .pin-confirm:disabled { opacity:.4; cursor:default; }
+
+    /* ════ GPS MODAL ════ */
+    #gps-modal {
+      position:fixed; inset:0; z-index:900;
+      background:rgba(0,0,0,.72); backdrop-filter:blur(6px);
+      display:flex; align-items:flex-end;
+      animation:fadeIn .25s;
+    }
+    @keyframes fadeIn { from{opacity:0}to{opacity:1} }
+    #gps-modal.off { display:none; }
+
+    .gps-card {
+      width:100%; background:var(--surf);
+      border-radius:1.4rem 1.4rem 0 0;
+      border-top:1px solid var(--border);
+      padding:1.5rem 5% 2rem;
+      animation:slideUp .3s cubic-bezier(.4,0,.2,1);
+    }
+    @keyframes slideUp { from{transform:translateY(100%)}to{transform:translateY(0)} }
+    .gps-ico { font-size:2rem; margin-bottom:.9rem; display:block; }
+    .gps-title { font-family:'Syne',sans-serif; font-size:1.05rem; font-weight:800; margin-bottom:.4rem; }
+    .gps-body  { font-size:.84rem; color:var(--sub); line-height:1.65; margin-bottom:1.3rem; }
+    .gps-allow {
+      width:100%; background:var(--blue); color:#fff;
+      font-family:'DM Sans',sans-serif; font-weight:700; font-size:.88rem;
+      border:none; border-radius:.75rem; padding:.82rem;
+      cursor:pointer; transition:opacity .2s; margin-bottom:.5rem; display:block;
+    }
+    .gps-allow:hover { opacity:.88; }
+    .gps-deny { display:block; width:100%; text-align:center; background:none;
+      color:var(--muted); font-size:.82rem; border:none; padding:.45rem; cursor:pointer; }
+
+    /* map click popup custom */
+    .leaflet-popup-content-wrapper {
+      background: var(--card) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: .85rem !important;
+      box-shadow: 0 8px 30px rgba(0,0,0,.6) !important;
+      color: var(--text) !important;
+      font-family: 'DM Sans', sans-serif !important;
+    }
+    .leaflet-popup-tip-container { display: none; }
+    .leaflet-popup-content { margin: .75rem 1rem !important; font-size: .83rem !important; line-height: 1.5 !important; }
+    .leaflet-popup-close-button { color: var(--muted) !important; top: 6px !important; right: 8px !important; }
+
+    /* ── SECTION SPACER ── */
+    .s-gap { height:.9rem; }
+
+    /* ── RESPONSIVE ── */
+    @media (min-width: 500px) {
+      .hot-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- MAP -->
+<div id="map"></div>
+
+<!-- NAV -->
+<div class="top-nav" id="top-nav">
+  <div class="logo">TAB<span>.</span></div>
+  <div class="nav-chip"><span class="blink-dot"></span> Electric · Surat</div>
+</div>
+
+<!-- GPS MODAL -->
+<div id="gps-modal">
+  <div class="gps-card">
+    <span class="gps-ico">📡</span>
+    <div class="gps-title">Allow TAB to access your location?</div>
+    <div class="gps-body">We'll pin your exact location so your TAB Pilot finds you in seconds — no back-and-forth calls needed.</div>
+    <button class="gps-allow" id="gps-allow-btn">Allow Location Access</button>
+    <button class="gps-deny" id="gps-deny-btn">Not now</button>
+  </div>
+</div>
+
+<!-- BOTTOM SHEET -->
+<div class="sheet" id="sheet">
+  <div class="handle-wrap"><div class="handle"></div></div>
+
+  <div class="sheet-scroll">
+    <div class="sheet-inner">
+
+      <div class="sheet-title">Where are you heading?</div>
+
+      <!-- FIELDS -->
+      <div class="fields" style="position:relative;">
+        <!-- PICKUP -->
+        <div class="field-row pickup" id="pickup-row">
+          <span class="f-dot blue"></span>
+          <div class="f-inner">
+            <div class="f-label">Pickup Point</div>
+            <input class="f-input" id="pickup-inp" placeholder="Current Location" autocomplete="off"/>
+          </div>
+          <button class="f-action" id="pickup-pin-btn" title="Pin on map">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- SWAP -->
+        <button class="swap-btn" id="swap-btn" title="Swap">⇅</button>
+
+        <!-- DESTINATION -->
+        <div class="field-row" id="dest-row">
+          <span class="f-dot green"></span>
+          <div class="f-inner">
+            <div class="f-label">Drop-off Point</div>
+            <input class="f-input" id="dest-inp" placeholder="Where to?" autocomplete="off"/>
+          </div>
+          <button class="f-action" id="dest-pin-btn" title="Pin on map">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- GPS BUTTON -->
+      <button class="gps-btn" id="gps-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/>
+          <line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/>
+        </svg>
+        Use Current Location
+      </button>
+
+      <!-- CONFIRM RIDE BUTTON -->
+      <div class="confirm-wrap" id="confirm-wrap">
+        <div class="route-tooltip" id="route-tooltip">
+          <div class="rt-loading" id="rt-loading">Calculating route...</div>
+          <div id="rt-data" style="display:none">
+            <div class="rt-row">
+              <span class="rt-label">Road Distance</span>
+              <span class="rt-val" id="rt-dist">—</span>
+            </div>
+            <div class="rt-row">
+              <span class="rt-label">Est. Drive Time</span>
+              <span class="rt-val" id="rt-time">—</span>
+            </div>
+            <div class="rt-row">
+              <span class="rt-label">TAB Electric Fare</span>
+              <span class="rt-val" id="rt-fare">—</span>
+            </div>
+          </div>
+        </div>
+        <button class="confirm-btn" id="confirm-btn" disabled>
+          <span class="cb-icon">⚡</span>
+          Confirm Ride
+        </button>
+      </div>
+
+      <!-- SHORTCUTS -->
+      <div class="s-gap"></div>
+      <div class="shortcuts" id="shortcuts">
+        <div class="shortcut" onclick="quickFill('Home','Pal, Surat',21.1734,72.8021,'pickup')">
+          <span class="sc-icon">🏠</span>
+          <div><div class="sc-name">Home</div><div class="sc-sub">Pal, Surat</div></div>
+        </div>
+        <div class="shortcut" onclick="quickFill('SVNIT Campus','Ichchhanath, Surat',21.1643,72.7893,'pickup')">
+          <span class="sc-icon">🎓</span>
+          <div><div class="sc-name">College</div><div class="sc-sub">SVNIT</div></div>
+        </div>
+        <div class="shortcut" onclick="quickFill('VR Mall','Dumas Rd, Surat',21.1499,72.7961,'dest')">
+          <span class="sc-icon">🕐</span>
+          <div><div class="sc-name">VR Mall</div><div class="sc-sub">Recent</div></div>
+        </div>
+        <div class="shortcut" onclick="quickFill('Surat Railway Station','Chowk Bazar, Surat',21.2048,72.8379,'dest')">
+          <span class="sc-icon">🕐</span>
+          <div><div class="sc-name">Surat Station</div><div class="sc-sub">Recent</div></div>
+        </div>
+      </div>
+
+      <!-- SUGGESTIONS -->
+      <div id="sug-box">
+        <div class="sug-label" id="sug-label">Loading...</div>
+        <div id="sug-list"></div>
+      </div>
+
+      <!-- HOTSPOTS -->
+      <div id="hotspots">
+        <div class="s-gap"></div>
+        <div class="hot-label">⚡ TAB Hotspots — Surat</div>
+        <div class="hot-grid">
+          <div class="hot" onclick="quickFill('VR Mall Surat','Dumas Rd, Surat',21.1499,72.7961,'dest')">
+            <span class="hot-ico">🛍️</span><div><div class="hot-name">VR Mall</div><div class="hot-dist">6.1 km</div></div>
+          </div>
+          <div class="hot" onclick="quickFill('Railway Station','Chowk Bazar, Surat',21.2048,72.8379,'dest')">
+            <span class="hot-ico">🚆</span><div><div class="hot-name">Railway Station</div><div class="hot-dist">8.4 km</div></div>
+          </div>
+          <div class="hot" onclick="quickFill('Piplod Hub','Piplod, Surat',21.1561,72.8103,'dest')">
+            <span class="hot-ico">🏢</span><div><div class="hot-name">Piplod Hub</div><div class="hot-dist">5.7 km</div></div>
+          </div>
+          <div class="hot" onclick="quickFill('Surat Airport','Magdalla, Surat',21.1141,72.7408,'dest')">
+            <span class="hot-ico">✈️</span><div><div class="hot-name">Airport</div><div class="hot-dist">9.2 km</div></div>
+          </div>
+          <div class="hot" onclick="quickFill('Dumas Beach','Dumas, Surat',21.0938,72.7177,'dest')">
+            <span class="hot-ico">🏖️</span><div><div class="hot-name">Dumas Beach</div><div class="hot-dist">11.3 km</div></div>
+          </div>
+          <div class="hot" onclick="quickFill('Diamond Bourse','Khajod, Surat',21.1055,72.8308,'dest')">
+            <span class="hot-ico">💎</span><div><div class="hot-name">Diamond Bourse</div><div class="hot-dist">7.8 km</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:1rem"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CROSSHAIR -->
+<div id="crosshair">
+  <div class="ch-pin" id="ch-emoji">📍</div>
+  <div class="ch-shadow"></div>
+</div>
+
+<!-- PIN OVERLAY -->
+<div id="pin-overlay">
+  <div class="pin-top-bar">
+    <div class="pin-back" id="pin-back-btn">←</div>
+    <div>
+      <div class="pin-title" id="pin-title">Set Pickup Location</div>
+      <div class="pin-hint">Drag the map to position the pin precisely</div>
+    </div>
+  </div>
+
+  <div class="pin-bottom">
+    <div class="pin-addr-preview" id="pin-preview">
+      <span class="pin-addr-ico" id="pin-ico">📍</span>
+      <div class="pin-addr-text">
+        <div class="pin-addr-main" id="pin-addr-main">Move the map to see address</div>
+        <div class="pin-addr-sub"  id="pin-addr-sub">Fetching location...</div>
+      </div>
+    </div>
+    <button class="pin-confirm" id="pin-confirm-btn" disabled>Confirm Location</button>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════
+   CONSTANTS & STATE
+══════════════════════════════════════════════ */
+const SURAT = [21.1702, 72.8311];
+
+const state = {
+  pickup: { lat: SURAT[0], lon: SURAT[1], name: '', addr: '' },
+  dest:   { lat: null, lon: null, name: '', addr: '' },
+  activeField: null,   // 'pickup' | 'dest'
+  pinMode: null,       // 'pickup' | 'dest' | null
+  gpsGranted: false,
+  pinAddrMain: '',
+  pinAddrSub: '',
+};
+
+/* ══════════════════════════════════════════════
+   MAP SETUP
+══════════════════════════════════════════════ */
+const map = L.map('map', {
+  center: SURAT, zoom: 14,
+  zoomControl: false, attributionControl: false
+});
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+
+function dotIcon(color) {
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:13px;height:13px;border-radius:50%;background:${color};box-shadow:0 0 0 4px ${color}44,0 2px 8px rgba(0,0,0,.5)"></div>`,
+    iconSize: [13,13], iconAnchor: [6.5,6.5]
+  });
+}
+let pickupMarker = L.marker(SURAT, { icon: dotIcon('#4f9cf9') }).addTo(map);
+let destMarker   = null;
+let pinMoveTimer = null;
+let pinPopup     = null;
+
+/* ══════════════════════════════════════════════
+   MAP EVENTS IN PIN MODE
+══════════════════════════════════════════════ */
+map.on('movestart', () => {
+  if (!state.pinMode) return;
+  clearTimeout(pinMoveTimer);
+  document.getElementById('pin-addr-main').textContent = 'Locating...';
+  document.getElementById('pin-addr-sub').textContent  = '';
+  document.getElementById('pin-confirm-btn').disabled = true;
+});
+
+map.on('moveend', () => {
+  if (!state.pinMode) return;
+  clearTimeout(pinMoveTimer);
+  pinMoveTimer = setTimeout(() => fetchPinAddr(), 600);
+});
+
+map.on('click', e => {
+  if (!state.pinMode) return;
+  map.panTo(e.latlng);
+});
+
+function fetchPinAddr() {
+  const c = map.getCenter();
+  reverseGeocode(c.lat, c.lng, (main, sub) => {
+    state.pinAddrMain = main;
+    state.pinAddrSub  = sub;
+    document.getElementById('pin-addr-main').textContent = main;
+    document.getElementById('pin-addr-sub').textContent  = sub;
+    document.getElementById('pin-confirm-btn').disabled  = false;
+  });
+}
+
+/* ══════════════════════════════════════════════
+   REVERSE GEOCODE
+══════════════════════════════════════════════ */
+function reverseGeocode(lat, lon, cb) {
+  // zoom=17 gives precise POI/building level results from Nominatim
+  fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2&accept-language=en&zoom=17&addressdetails=1&namedetails=1`, {
+    headers: { 'Accept-Language': 'en' }
+  })
+  .then(r => r.json())
+  .then(d => {
+    const a = d.address || {};
+    const nd = d.namedetails || {};
+
+    // Priority order for landmark name:
+    // named POI > amenity name > building name > road + house number > road > suburb
+    const landmarkName =
+      nd.name ||              // named place (most precise)
+      a.amenity ||            // cafe, shop, etc.
+      a.leisure ||            // park, stadium
+      a.tourism ||            // hotel, museum
+      a.building ||           // named building
+      a.office ||             // office name
+      a.shop ||               // shop type
+      d.name ||               // fallback OSM name
+      (a.road && a.house_number ? `${a.house_number}, ${a.road}` : null) ||
+      a.road || a.pedestrian || a.footway ||
+      a.suburb || a.neighbourhood ||
+      a.village || a.town || a.city ||
+      'Selected Location';
+
+    // Area context: suburb + city
+    const areaContext = [
+      a.suburb || a.neighbourhood || a.village,
+      a.city || a.town || a.county || 'Surat'
+    ].filter(Boolean).join(', ');
+
+    cb(landmarkName, areaContext);
+  })
+  .catch(() => {
+    // If network fails, try Photon reverse as backup
+    fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&limit=1&lang=en`)
+      .then(r => r.json())
+      .then(d => {
+        const f = d.features?.[0]?.properties || {};
+        const name = f.name || f.street || f.city || 'Selected Location';
+        const area = [f.suburb || f.district, f.city || f.county].filter(Boolean).join(', ');
+        cb(name, area || 'Surat, Gujarat');
+      })
+      .catch(() => cb('Selected Location', 'Surat, Gujarat'));
+  });
+}
+
+/* ══════════════════════════════════════════════
+   GPS MODAL
+══════════════════════════════════════════════ */
+document.getElementById('gps-modal').classList.remove('off');
+
+document.getElementById('gps-allow-btn').onclick = () => {
+  document.getElementById('gps-modal').classList.add('off');
+  locateUser();
+};
+document.getElementById('gps-deny-btn').onclick = () => {
+  document.getElementById('gps-modal').classList.add('off');
+  document.getElementById('pickup-inp').placeholder = 'Current Location';
+};
+document.getElementById('gps-btn').onclick = () => {
+  document.getElementById('gps-modal').classList.remove('off');
+};
+
+function locateUser() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(pos => {
+    const ll = [pos.coords.latitude, pos.coords.longitude];
+    map.setView(ll, 16);
+    pickupMarker.setLatLng(ll);
+    state.pickup.lat = ll[0]; state.pickup.lon = ll[1];
+    reverseGeocode(ll[0], ll[1], (main, sub) => {
+      const label = main || 'Current Location';
+      document.getElementById('pickup-inp').value = label;
+      state.pickup.name = label; state.pickup.addr = sub;
+    });
+    state.gpsGranted = true;
+  }, () => {
+    document.getElementById('pickup-inp').placeholder = 'Current Location';
+  });
+}
+
+/* ══════════════════════════════════════════════
+   SHEET EXPAND / COLLAPSE
+══════════════════════════════════════════════ */
+const sheet    = document.getElementById('sheet');
+const sugBox   = document.getElementById('sug-box');
+const hotspots = document.getElementById('hotspots');
+const shortcuts= document.getElementById('shortcuts');
+
+function expandSheet(field) {
+  state.activeField = field;
+  sheet.classList.add('full');
+  sugBox.classList.add('on');
+  hotspots.style.display = 'none';
+  shortcuts.style.display = 'none';
+  showDefaultSugs();
+}
+
+function collapseSheet() {
+  state.activeField = null;
+  sheet.classList.remove('full');
+  sugBox.classList.remove('on');
+  // Clear safely — never wipe sugBox.innerHTML as it destroys #sug-list
+  const list = document.getElementById('sug-list');
+  const lbl  = document.getElementById('sug-label');
+  if (list) list.innerHTML = '';
+  if (lbl)  lbl.textContent = '';
+  hotspots.style.display = '';
+  shortcuts.style.display = '';
+  document.getElementById('pickup-inp').blur();
+  document.getElementById('dest-inp').blur();
+}
+
+map.on('click', () => { if (!state.pinMode) collapseSheet(); });
+
+/* ══════════════════════════════════════════════
+   FIELD FOCUS & INPUT
+══════════════════════════════════════════════ */
+let debounceT = null;
+
+function setupField(inputId, field) {
+  const inp = document.getElementById(inputId);
+
+  inp.addEventListener('focus', () => {
+    expandSheet(field);
+    if (!inp.value) showDefaultSugs();
+  });
+
+  inp.addEventListener('input', () => {
+    const q = inp.value.trim();
+    clearTimeout(debounceT);
+    if (!q) { showDefaultSugs(); return; }
+    showSkeletons();
+    debounceT = setTimeout(() => searchPhoton(q), 300);
+  });
+
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { inp.value = ''; collapseSheet(); }
+  });
+}
+
+setupField('pickup-inp', 'pickup');
+setupField('dest-inp',   'dest');
+
+/* ══════════════════════════════════════════════
+   PHOTON AUTOCOMPLETE API  (best free option)
+   — by Komoot, OSM-powered, no API key needed,
+     built specifically for geocode autocomplete
+══════════════════════════════════════════════ */
+async function searchPhoton(query) {
+  try {
+    // Bias results around Surat with location & bounding box
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${SURAT[0]}&lon=${SURAT[1]}&limit=7&lang=en`;
+    const res  = await fetch(url);
+    const data = await res.json();
+
+    const features = data.features || [];
+
+    // Boost Surat-area results to top
+    features.sort((a, b) => {
+      const aInSurat = (a.properties.city || a.properties.county || '').toLowerCase().includes('surat') ? -1 : 0;
+      const bInSurat = (b.properties.city || b.properties.county || '').toLowerCase().includes('surat') ? -1 : 0;
+      return aInSurat - bInSurat;
+    });
+
+    if (!features.length) { renderEmpty(); return; }
+    renderSugs(features.slice(0, 6));
+  } catch {
+    // fallback to curated Surat data
+    renderFallback(query);
+  }
+}
+
+function renderSugs(features) {
+  const html = features.map(f => {
+    const p    = f.properties;
+    const name = p.name || p.street || p.city || 'Unknown';
+    const parts = [p.street, p.suburb || p.district, p.city || p.county].filter(Boolean);
+    const addr = parts.slice(0, 2).join(', ') || 'Surat, Gujarat';
+    const [lon, lat] = f.geometry.coordinates;
+    const dist = haversine(SURAT, [lat, lon]);
+    const ico  = categoryIcon(p.osm_value || p.type || '');
+
+    return `<div class="sug-item" onclick="selectSug('${esc(name)}','${esc(addr)}',${lat},${lon})">
+      <div class="sug-ico">${ico}</div>
+      <div style="min-width:0">
+        <div class="sug-name">${name}</div>
+        <div class="sug-addr">${addr}</div>
+      </div>
+      <div class="sug-dist">${dist.toFixed(1)} km</div>
+    </div>`;
+  }).join('');
+
+  setLabel('Results near Surat');
+  setSugList(html);
+}
+
+function renderEmpty() {
+  setLabel('');
+  setSugList(`<div style="text-align:center;padding:2rem 0;color:var(--muted);font-size:.85rem">No results found in Surat area</div>`);
+}
+
+function renderFallback(q) {
+  const db = [
+    { name:'SVNIT Main Gate', addr:'Ichchhanath, Surat', lat:21.1643, lon:72.7893 },
+    { name:'SVNIT Hostels', addr:'SVNIT Campus, Surat', lat:21.1638, lon:72.7881 },
+    { name:'VR Mall Surat', addr:'Dumas Rd, Surat', lat:21.1499, lon:72.7961 },
+    { name:'Surat Railway Station', addr:'Chowk Bazar, Surat', lat:21.2048, lon:72.8379 },
+    { name:'Dumas Beach', addr:'Dumas, Surat', lat:21.0938, lon:72.7177 },
+    { name:'Piplod', addr:'Piplod, Surat', lat:21.1561, lon:72.8103 },
+    { name:'Pal Gam', addr:'Pal, Surat', lat:21.1734, lon:72.8021 },
+    { name:'Adajan', addr:'Adajan, Surat', lat:21.1905, lon:72.8019 },
+    { name:'Vesu', addr:'Vesu, Surat', lat:21.1417, lon:72.7776 },
+    { name:'Katargam', addr:'Katargam, Surat', lat:21.2248, lon:72.8310 },
+  ].filter(d => d.name.toLowerCase().includes(q.toLowerCase()) || d.addr.toLowerCase().includes(q.toLowerCase()));
+
+  if (!db.length) { renderEmpty(); return; }
+  setLabel('Suggestions');
+  setSugList(db.map(d =>
+    `<div class="sug-item" onclick="selectSug('${esc(d.name)}','${esc(d.addr)}',${d.lat},${d.lon})">
+      <div class="sug-ico">📍</div>
+      <div style="min-width:0"><div class="sug-name">${d.name}</div><div class="sug-addr">${d.addr}</div></div>
+      <div class="sug-dist">${haversine(SURAT,[d.lat,d.lon]).toFixed(1)} km</div>
+    </div>`).join(''));
+}
+
+function showDefaultSugs() {
+  const items = [
+    { name:'Home', addr:'Pal, Surat', lat:21.1734, lon:72.8021, ico:'🏠' },
+    { name:'SVNIT Campus', addr:'Ichchhanath, Surat', lat:21.1643, lon:72.7893, ico:'🎓' },
+    { name:'VR Mall', addr:'Dumas Rd, Surat', lat:21.1499, lon:72.7961, ico:'🕐' },
+    { name:'Surat Railway Station', addr:'Chowk Bazar, Surat', lat:21.2048, lon:72.8379, ico:'🕐' },
+  ];
+  setLabel('Saved & Recent');
+  setSugList(items.map(d =>
+    `<div class="sug-item" onclick="selectSug('${esc(d.name)}','${esc(d.addr)}',${d.lat},${d.lon})">
+      <div class="sug-ico">${d.ico}</div>
+      <div style="min-width:0"><div class="sug-name">${d.name}</div><div class="sug-addr">${d.addr}</div></div>
+      <div class="sug-dist">${haversine(SURAT,[d.lat,d.lon]).toFixed(1)} km</div>
+    </div>`).join(''));
+}
+
+function setSugList(html) {
+  const el = document.getElementById('sug-list');
+  if (el) el.innerHTML = html;
+}
+
+function showSkeletons() {
+  setLabel('Searching...');
+  setSugList([1,2,3].map(()=>`<div class="skel"></div>`).join(''));
+}
+
+function setLabel(text) {
+  sugBox.classList.add('on');
+  const lbl = document.getElementById('sug-label');
+  if (lbl) lbl.textContent = text;
+}
+
+/* ══════════════════════════════════════════════
+   SELECT SUGGESTION
+══════════════════════════════════════════════ */
+function selectSug(name, addr, lat, lon) {
+  const field = state.activeField || 'dest';
+  applyLocation(field, name, addr, parseFloat(lat), parseFloat(lon));
+  collapseSheet();
+  flyToMarkers();
+}
+
+function applyLocation(field, name, addr, lat, lon) {
+  if (field === 'pickup') {
+    state.pickup = { name, addr, lat, lon };
+    document.getElementById('pickup-inp').value = name;
+    pickupMarker.setLatLng([lat, lon]);
+  } else {
+    state.dest = { name, addr, lat, lon };
+    document.getElementById('dest-inp').value = name;
+    if (destMarker) map.removeLayer(destMarker);
+    destMarker = L.marker([lat, lon], { icon: dotIcon('#c8f135') }).addTo(map);
+  }
+}
+
+function quickFill(name, addr, lat, lon, field) {
+  applyLocation(field, name, addr, lat, lon);
+  if (state.activeField) collapseSheet();
+  flyToMarkers();
+}
+
+function flyToMarkers() {
+  if (state.dest.lat && state.pickup.lat) {
+    map.fitBounds([[state.pickup.lat, state.pickup.lon],[state.dest.lat, state.dest.lon]], { padding:[70,70] });
+  } else if (state.dest.lat) {
+    map.flyTo([state.dest.lat, state.dest.lon], 15, { duration: 1 });
+  }
+}
+
+/* ══════════════════════════════════════════════
+   SWAP BUTTON
+══════════════════════════════════════════════ */
+document.getElementById('swap-btn').onclick = () => {
+  const tmp = { ...state.pickup };
+  state.pickup = { ...state.dest };
+  state.dest   = { ...tmp };
+
+  document.getElementById('pickup-inp').value = state.pickup.name;
+  document.getElementById('dest-inp').value   = state.dest.name;
+
+  if (state.pickup.lat) pickupMarker.setLatLng([state.pickup.lat, state.pickup.lon]);
+  if (state.dest.lat) {
+    if (destMarker) map.removeLayer(destMarker);
+    destMarker = L.marker([state.dest.lat, state.dest.lon], { icon: dotIcon('#c8f135') }).addTo(map);
+  }
+  flyToMarkers();
+};
+
+/* ══════════════════════════════════════════════
+   PIN ON MAP MODE
+══════════════════════════════════════════════ */
+const pinOverlay = document.getElementById('pin-overlay');
+const crosshair  = document.getElementById('crosshair');
+const topNav     = document.getElementById('top-nav');
+
+function enterPinMode(field) {
+  collapseSheet();
+  state.pinMode = field;
+
+  // Show pin overlay & crosshair, hide sheet + nav
+  pinOverlay.classList.add('on');
+  crosshair.classList.add('on');
+  sheet.style.display    = 'none';
+  topNav.style.display   = 'none';
+
+  // Label
+  document.getElementById('pin-title').textContent = field === 'pickup'
+    ? 'Set Pickup Location' : 'Set Drop-off Location';
+
+  // emoji color
+  document.getElementById('ch-emoji').textContent = field === 'pickup' ? '📍' : '📍';
+  document.getElementById('pin-ico').textContent   = field === 'pickup' ? '🔵' : '🟢';
+
+  // reset
+  document.getElementById('pin-addr-main').textContent = 'Move the map to position the pin';
+  document.getElementById('pin-addr-sub').textContent  = 'Drag to adjust';
+  document.getElementById('pin-confirm-btn').disabled  = true;
+
+  // Center on current marker
+  const center = field === 'pickup'
+    ? [state.pickup.lat || SURAT[0], state.pickup.lon || SURAT[1]]
+    : (state.dest.lat ? [state.dest.lat, state.dest.lon] : map.getCenter());
+  map.setView(center, 16);
+  fetchPinAddr();
+}
+
+function exitPinMode() {
+  state.pinMode = null;
+  pinOverlay.classList.remove('on');
+  crosshair.classList.remove('on');
+  sheet.style.display  = '';
+  topNav.style.display = '';
+  clearTimeout(pinMoveTimer);
+}
+
+document.getElementById('pin-back-btn').onclick = exitPinMode;
+
+document.getElementById('pickup-pin-btn').onclick = (e) => {
+  e.stopPropagation();
+  enterPinMode('pickup');
+};
+document.getElementById('dest-pin-btn').onclick = (e) => {
+  e.stopPropagation();
+  enterPinMode('dest');
+};
+
+document.getElementById('pin-confirm-btn').onclick = () => {
+  const c = map.getCenter();
+  applyLocation(state.pinMode, state.pinAddrMain, state.pinAddrSub, c.lat, c.lng);
+  exitPinMode();
+  flyToMarkers();
+};
+
+/* ══════════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════════ */
+function haversine(a, b) {
+  const R=6371, d1=(b[0]-a[0])*Math.PI/180, d2=(b[1]-a[1])*Math.PI/180;
+  const x=Math.sin(d1/2)**2+Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(d2/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+
+function esc(s) { return (s||'').replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+
+function categoryIcon(type) {
+  const m = {
+    restaurant:'🍽️',cafe:'☕',fast_food:'🍔',bar:'🍺',bakery:'🥐',
+    supermarket:'🛒',marketplace:'🛒',shop:'🛍️',mall:'🏬',clothes:'👗',
+    hospital:'🏥',pharmacy:'💊',doctors:'🩺',dentist:'🦷',
+    school:'🏫',university:'🎓',college:'🎓',
+    bus_stop:'🚌',station:'🚆',railway:'🚆',airport:'✈️',
+    hotel:'🏨',hostel:'🏨',guest_house:'🏨',
+    bank:'🏦',atm:'💳',
+    park:'🌳',beach:'🏖️',viewpoint:'🏔️',
+    fuel:'⛽',parking:'🅿️',
+    temple:'🛕',mosque:'🕌',church:'⛪',
+    cinema:'🎬',theatre:'🎭',stadium:'🏟️',
+    museum:'🏛️',library:'📚',
+    police:'🚔',fire_station:'🚒',
+    townhall:'🏛️',government:'🏛️',
+  };
+  return m[type] || '📍';
+}
+
+/* ══════════════════════════════════════════════
+   CONFIRM RIDE BUTTON — activates when both
+   locations are set; hover fetches real road
+   distance via OSRM (open-source routing engine)
+══════════════════════════════════════════════ */
+const confirmBtn     = document.getElementById('confirm-btn');
+const routeTooltip   = document.getElementById('route-tooltip');
+const rtLoading      = document.getElementById('rt-loading');
+const rtData         = document.getElementById('rt-data');
+const rtDist         = document.getElementById('rt-dist');
+const rtTime         = document.getElementById('rt-time');
+const rtFare         = document.getElementById('rt-fare');
+
+let routeCache       = null;   // cache so we don't re-fetch on every hover
+let routeFetching    = false;
+
+// Called every time a location is applied
+function checkConfirmReady() {
+  const pickupReady = state.pickup.lat !== null && state.pickup.lon !== null;
+  const destReady   = state.dest.lat   !== null && state.dest.lon   !== null;
+  const ready       = pickupReady && destReady;
+
+  confirmBtn.disabled = !ready;
+
+  if (ready) {
+    // Prefetch route in background as soon as both set
+    fetchRoute();
+  } else {
+    // Reset cache if locations change
+    routeCache = null;
+    routeTooltip.classList.remove('ready');
+  }
+}
+
+// OSRM — open-source routing machine, same engine
+// used by many navigation apps, gives actual road
+// distances with turn-by-turn accuracy, free, no key
+async function fetchRoute() {
+  if (routeFetching) return;
+  if (routeCache)    return applyRouteToTooltip(routeCache);
+
+  routeFetching = true;
+  routeCache    = null;
+  routeTooltip.classList.remove('ready');
+  rtLoading.style.display = 'block';
+  rtData.style.display    = 'none';
+
+  const { pickup, dest } = state;
+  const url = `https://router.project-osrm.org/route/v1/driving/` +
+    `${pickup.lon},${pickup.lat};${dest.lon},${dest.lat}` +
+    `?overview=false&steps=false`;
+
+  try {
+    const res  = await fetch(url);
+    const json = await res.json();
+
+    if (json.code !== 'Ok' || !json.routes?.length) throw new Error('no route');
+
+    const route = json.routes[0];
+    const distM = route.distance;          // metres
+    const durS  = route.duration;          // seconds
+
+    const distKm  = (distM / 1000).toFixed(1);
+    const durMin  = Math.round(durS / 60);
+    const fareEV  = Math.round(distM / 1000 * 4);   // ₹4 / km TAB Electric rate
+
+    routeCache = { distKm, durMin, fareEV };
+    applyRouteToTooltip(routeCache);
+  } catch {
+    // Fallback: straight-line × 1.3 road factor
+    const sl     = haversine([pickup.lat, pickup.lon], [dest.lat, dest.lon]);
+    const distKm = (sl * 1.3).toFixed(1);
+    const durMin = Math.round(sl * 1.3 / 25 * 60);  // ~25 km/h city speed
+    const fareEV = Math.round(parseFloat(distKm) * 4);
+    routeCache   = { distKm, durMin, fareEV };
+    applyRouteToTooltip(routeCache);
+  } finally {
+    routeFetching = false;
+  }
+}
+
+function applyRouteToTooltip({ distKm, durMin, fareEV }) {
+  rtLoading.style.display = 'none';
+  rtData.style.display    = 'block';
+  rtDist.textContent = `${distKm} km`;
+  rtTime.textContent = durMin < 60
+    ? `${durMin} min`
+    : `${Math.floor(durMin/60)}h ${durMin%60}m`;
+  rtFare.textContent = `₹${fareEV}`;
+  routeTooltip.classList.add('ready');
+}
+
+// Hook into applyLocation so button state updates after every selection
+const _origApply = applyLocation;
+applyLocation = function(field, name, addr, lat, lon) {
+  _origApply(field, name, addr, lat, lon);
+  routeCache    = null;   // invalidate cache on any location change
+  routeFetching = false;
+  checkConfirmReady();
+};
+
+// Confirm click → go to matching screen (or hook to your router)
+confirmBtn.addEventListener('click', () => {
+  if (confirmBtn.disabled) return;
+  // Navigate to matching screen
+  const params = new URLSearchParams({
+    pickup: state.pickup.name || 'Pickup',
+    dest:   state.dest.name   || 'Destination',
+  });
+  window.location.href = `matching.html?${params.toString()}`;
+});
+
+</script>
+</body>
+</html>

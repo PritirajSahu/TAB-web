@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TAB – Ride Active</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0b0b;
+      --card: #141414;
+      --card2: #1c1c1c;
+      --accent: #c8f135;
+      --acc-d: rgba(200,241,53,.1);
+      --acc-b: rgba(200,241,53,.22);
+      --text: #efefef;
+      --sub: #999;
+      --border: rgba(255,255,255,.08);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%; width: 100%;
+      overflow: hidden;
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ── MAP ── */
+    #map {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+    .leaflet-tile { filter: brightness(.36) saturate(.5) hue-rotate(190deg); }
+    .leaflet-control-attribution,
+    .leaflet-control-zoom { display: none; }
+
+    /* ETA bubble on map */
+    .eta-bubble {
+      position: fixed;
+      top: 68px; left: 50%;
+      transform: translateX(-50%);
+      z-index: 500;
+      background: rgba(11,11,11,.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: .45rem 1.1rem;
+      font-size: .82rem; font-weight: 600;
+      display: flex; align-items: center; gap: .5rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,.5);
+      white-space: nowrap;
+    }
+    .eta-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent);
+      animation: etablink 1.2s infinite;
+    }
+    @keyframes etablink { 0%,100%{opacity:1}50%{opacity:.25} }
+    .eta-time { color: var(--accent); font-family: 'Syne', sans-serif; font-weight: 800; }
+
+    /* ── TOP NAV ── */
+    .top-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 600;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: .85rem 4.5%;
+      background: rgba(11,11,11,.8);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo { font-family:'Syne',sans-serif; font-weight:800; font-size:1.25rem; letter-spacing:-.5px; color:var(--accent); }
+    .logo span { color: var(--text); }
+    .otp-pill {
+      background: var(--acc-d); border:1px solid var(--acc-b);
+      border-radius: 50px; padding: .3rem .9rem;
+      font-size: .75rem; font-weight: 700; color: var(--accent);
+      letter-spacing: .05em;
+    }
+
+    /* ── BOTTOM SHEET ── */
+    .sheet {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 400;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      border-radius: 1.5rem 1.5rem 0 0;
+      padding: 0 4.5% 2rem;
+      box-shadow: 0 -12px 40px rgba(0,0,0,.55);
+    }
+
+    /* handle */
+    .handle-wrap { display:flex; justify-content:center; padding:.7rem 0 .5rem; }
+    .handle { width:36px; height:4px; background:rgba(255,255,255,.1); border-radius:2px; }
+
+    /* status bar */
+    .status-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1.1rem;
+    }
+    .badge {
+      display: flex; align-items: center; gap: .4rem;
+      background: var(--acc-d); color: var(--accent);
+      border: 1px solid var(--acc-b);
+      padding: .28rem .8rem; border-radius: 50px;
+      font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    }
+    .badge-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); animation:etablink 1.2s infinite; }
+
+    .otp-inline {
+      font-size: .78rem; font-weight: 700; color: var(--sub);
+    }
+    .otp-inline span { color: var(--text); letter-spacing: .1em; }
+
+    /* route summary */
+    .route-row {
+      display: flex; align-items: center; gap: .6rem;
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: .9rem; padding: .65rem .9rem;
+      margin-bottom: 1rem; font-size: .82rem;
+    }
+    .route-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    .rd-blue { background:#4f9cf9; }
+    .rd-green { background:var(--accent); }
+    .route-sep { flex:1; height:1px; border-top:1.5px dashed rgba(255,255,255,.1); }
+    .route-name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:120px; }
+    .route-dist { font-size:.72rem; color:var(--sub); white-space:nowrap; flex-shrink:0; }
+
+    /* pilot card */
+    .pilot-card {
+      display: flex; align-items: center; gap: .9rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1rem;
+    }
+    .pilot-avatar-wrap { position:relative; flex-shrink:0; }
+    .pilot-avatar {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: linear-gradient(135deg, #2a2a2a, #1a1a1a);
+      border: 2px solid var(--accent);
+      display: grid; place-items: center; font-size: 1.5rem;
+    }
+    .verified-badge {
+      position:absolute; bottom:-2px; right:-2px;
+      width:18px; height:18px; border-radius:50%;
+      background: var(--accent); color:#0b0b0b;
+      font-size:.65rem; font-weight:800;
+      display:grid; place-items:center;
+      border: 2px solid var(--card);
+    }
+    .pilot-info { flex:1; min-width:0; }
+    .pilot-name { font-family:'Syne',sans-serif; font-weight:800; font-size:1.05rem; }
+    .pilot-sub  { font-size:.76rem; color:var(--sub); margin-top:2px; }
+
+    .ev-telemetry { text-align:right; flex-shrink:0; }
+    .ev-model { font-weight:700; font-size:.85rem; }
+    .ev-battery {
+      font-size:.73rem; color:var(--accent);
+      display:flex; align-items:center; justify-content:flex-end; gap:3px; margin-top:3px;
+    }
+    .battery-bar {
+      width:38px; height:7px; border-radius:4px;
+      background:rgba(255,255,255,.1); overflow:hidden;
+      margin-top:4px; margin-left:auto;
+    }
+    .battery-fill { height:100%; background:var(--accent); border-radius:4px; width:84%; }
+
+    /* action grid */
+    /* action grid */
+    .action-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: .75rem;
+    }
+    .btn {
+      padding: .78rem; border-radius: .85rem;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.03);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600; font-size: .84rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: .5rem;
+      transition: background .2s, border-color .2s;
+    }
+    .btn:hover { background:rgba(255,255,255,.06); }
+    .btn-sos {
+      border-color: rgba(255,68,68,.35);
+      background: rgba(255,68,68,.06);
+      color: #ff6b6b;
+    }
+    .btn-sos:hover { background: rgba(255,68,68,.1); border-color:rgba(255,68,68,.5); }
+    
+    /* NEW CLASSES FOR SHARE GPS */
+    .btn-full {
+      grid-column: 1 / -1; /* This makes the button span all available columns */
+    }
+    .btn-share {
+      border-color: rgba(79,156,249,.35);
+      background: rgba(79,156,249,.06);
+      color: #4f9cf9;
+    }
+    .btn-share:hover { 
+      background: rgba(79,156,249,.1); 
+      border-color: rgba(79,156,249,.5); 
+    }
+
+    /* custom Leaflet markers */
+    .driver-marker-wrap {
+      display:flex; flex-direction:column; align-items:center;
+    }
+    .driver-pulse {
+      width:44px; height:44px; border-radius:50%;
+      background:var(--accent);
+      display:grid; place-items:center;
+      font-size:1.2rem;
+      box-shadow: 0 0 0 0 rgba(200,241,53,.5);
+      animation: driverPulse 2s ease-out infinite;
+    }
+    @keyframes driverPulse {
+      0%   { box-shadow:0 0 0 0 rgba(200,241,53,.5); }
+      70%  { box-shadow:0 0 0 18px rgba(200,241,53,0); }
+      100% { box-shadow:0 0 0 0 rgba(200,241,53,0); }
+    }
+    .pickup-pin-dot {
+      width:14px; height:14px; border-radius:50%;
+      background:#4f9cf9;
+      box-shadow:0 0 0 4px rgba(79,156,249,.25);
+    }
+
+    /* Leaflet popup styling */
+    .leaflet-popup-content-wrapper {
+      background: var(--card) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: .85rem !important;
+      color: var(--text) !important;
+      font-family: 'DM Sans', sans-serif !important;
+      box-shadow: 0 8px 24px rgba(0,0,0,.6) !important;
+    }
+    .leaflet-popup-tip-container { display:none !important; }
+    .leaflet-popup-content { margin:.6rem .9rem !important; font-size:.8rem !important; }
+    .leaflet-popup-close-button { color: var(--sub) !important; }
+
+    @media (max-width: 380px) {
+      .route-name { max-width: 85px; }
+      .pilot-name { font-size: .95rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- MAP -->
+<div id="map"></div>
+
+<!-- ETA BUBBLE -->
+<div class="eta-bubble">
+  <span class="eta-dot"></span>
+  Pilot arriving in <span class="eta-time" id="eta-text">4 min</span>
+</div>
+
+<!-- TOP NAV -->
+<div class="top-nav">
+  <div class="logo">TAB<span>.</span></div>
+  <div class="otp-pill">OTP: 4921</div>
+</div>
+
+<!-- BOTTOM SHEET -->
+<div class="sheet">
+  <div class="handle-wrap"><div class="handle"></div></div>
+
+  <!-- STATUS -->
+  <div class="status-bar">
+    <div class="badge"><span class="badge-dot"></span> Pilot Heading to You</div>
+    <div class="otp-inline">OTP <span id="otp-text">4921</span></div>
+  </div>
+
+  <!-- ROUTE SUMMARY -->
+  <div class="route-row">
+    <span class="route-dot rd-blue"></span>
+    <span class="route-name" id="pickup-label">Pickup Point</span>
+    <div class="route-sep"></div>
+    <span class="route-dist" id="route-dist-label">—</span>
+    <div class="route-sep"></div>
+    <span class="route-name" id="dest-label" style="text-align:right">Destination</span>
+    <span class="route-dot rd-green"></span>
+  </div>
+
+  <!-- PILOT CARD -->
+  <div class="pilot-card">
+    <div class="pilot-avatar-wrap">
+      <div class="pilot-avatar">👨‍✈️</div>
+      <div class="verified-badge">✓</div>
+    </div>
+    <div class="pilot-info">
+      <div class="pilot-name">Rohan Sharma</div>
+      <div class="pilot-sub">⭐ 4.9 &nbsp;·&nbsp; 2,400+ TAB Rides</div>
+    </div>
+    <div class="ev-telemetry">
+      <div class="ev-model">Tata Tigor EV</div>
+      <div class="ev-battery">⚡ 84%</div>
+      <div class="battery-bar"><div class="battery-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="action-grid">
+    <button class="btn">📞 Contact Pilot</button>
+    <button class="btn btn-sos">⚠️ SOS Safety</button>
+    <button class="btn btn-full btn-share">📍 Share GPS</button>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   READ URL PARAMS
+═══════════════════════════════════════ */
+const params     = new URLSearchParams(window.location.search);
+const pickupName = params.get('pickup') || 'Pickup Point';
+const destName   = params.get('dest')   || 'Destination';
+
+document.getElementById('pickup-label').textContent = pickupName;
+document.getElementById('dest-label').textContent   = destName;
+
+/* ═══════════════════════════════════════
+   MAP SETUP
+═══════════════════════════════════════ */
+// Pickup point — center of scene
+const PICKUP = [21.1643, 72.7893]; // SVNIT area default
+
+const map = L.map('map', {
+  center: PICKUP,
+  zoom: 15,
+  zoomControl: false,
+  attributionControl: false,
+  dragging: true,
+  scrollWheelZoom: false,
+});
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19
+}).addTo(map);
+
+/* ═══════════════════════════════════════
+   MARKERS
+═══════════════════════════════════════ */
+// Pickup marker (blue dot)
+const pickupIcon = L.divIcon({
+  className: '',
+  html: `<div class="pickup-pin-dot"></div>`,
+  iconSize: [14,14], iconAnchor: [7,7]
+});
+const pickupMarker = L.marker(PICKUP, { icon: pickupIcon }).addTo(map);
+pickupMarker.bindPopup(`<b>📍 Your Pickup</b><br>${pickupName}`);
+
+// Driver marker (animated green pulse)
+const driverIcon = L.divIcon({
+  className: '',
+  html: `<div class="driver-marker-wrap"><div class="driver-pulse">🚗</div></div>`,
+  iconSize: [44,44], iconAnchor: [22,22]
+});
+
+// Start driver ~600m away from pickup
+const DRIVER_START = [PICKUP[0] - 0.0045, PICKUP[1] - 0.005];
+const driverMarker = L.marker(DRIVER_START, { icon: driverIcon }).addTo(map);
+driverMarker.bindPopup(`<b>Your TAB Pilot</b><br>Rohan Sharma · Tata Tigor EV`).openPopup();
+
+/* ═══════════════════════════════════════
+   LIVE ROUTE LINE via OSRM
+═══════════════════════════════════════ */
+let routeLine = null;
+
+async function drawRoute(from, to) {
+  const url = `https://router.project-osrm.org/route/v1/driving/` +
+    `${from[1]},${from[0]};${to[1]},${to[0]}?geometries=geojson&overview=full`;
+  try {
+    const res  = await fetch(url);
+    const data = await res.json();
+    if (data.code !== 'Ok') throw new Error();
+
+    const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+    const distM  = data.routes[0].distance;
+
+    if (routeLine) map.removeLayer(routeLine);
+    routeLine = L.polyline(coords, {
+      color: '#c8f135', weight: 3.5,
+      opacity: .75, dashArray: '6 5'
+    }).addTo(map);
+
+    map.fitBounds(routeLine.getBounds(), { padding: [80, 80] });
+
+    // Update route distance label
+    const km = (distM / 1000).toFixed(1);
+    document.getElementById('route-dist-label').textContent = `${km} km`;
+
+    return coords; // return for animation
+  } catch {
+    // fallback straight line
+    const line = L.polyline([from, to], {
+      color: '#c8f135', weight: 3, opacity: .6, dashArray: '6 5'
+    }).addTo(map);
+    map.fitBounds(line.getBounds(), { padding: [80, 80] });
+    return [from, to];
+  }
+}
+
+/* ═══════════════════════════════════════
+   ANIMATE DRIVER ALONG ROUTE
+═══════════════════════════════════════ */
+let routePoints    = [];
+let animIndex      = 0;
+let animTimer      = null;
+const TOTAL_SECS   = 240; // simulate 4-minute arrival
+
+function startAnimation(points) {
+  routePoints = points;
+  animIndex   = 0;
+
+  // step every (TOTAL_SECS*1000 / points.length) ms
+  const interval = Math.max(300, (TOTAL_SECS * 1000) / points.length);
+
+  animTimer = setInterval(() => {
+    if (animIndex >= routePoints.length - 1) {
+      clearInterval(animTimer);
+      document.getElementById('eta-text').textContent = 'Arrived!';
+      return;
+    }
+    animIndex++;
+    const pos = routePoints[animIndex];
+    driverMarker.setLatLng(pos);
+
+    // Update ETA
+    const remaining = routePoints.length - 1 - animIndex;
+    const secsLeft  = Math.round((remaining / routePoints.length) * TOTAL_SECS);
+    if (secsLeft > 0) {
+      const mins = Math.floor(secsLeft / 60);
+      const secs = secsLeft % 60;
+      document.getElementById('eta-text').textContent =
+        mins > 0 ? `${mins} min` : `${secs}s`;
+    }
+  }, interval);
+}
+
+/* ═══════════════════════════════════════
+   INIT
+═══════════════════════════════════════ */
+(async function init() {
+  const points = await drawRoute(DRIVER_START, PICKUP);
+  startAnimation(points);
+})();
+</script>
+</body>
+</html>
